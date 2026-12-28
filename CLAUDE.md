@@ -29,7 +29,7 @@ npm run test:ui / npm run test:report
 
 Config: `backend/.env` (`DATABASE_URL`, `PORT`, `CORS_ORIGIN`, `JWT_SECRET`, `SHOW_EXPLORE_LINKS` feature flag served at `/api/config`; see `.env.example`) and `frontend/.env.local` (`NEXT_PUBLIC_API_URL=http://localhost:3001/api`).
 
-**Playwright `baseURL` points at the hosted deployment (`https://eventhub.rahulshettyacademy.com`), not localhost.** Tests run against production by default; change `playwright.config.ts` (or override `baseURL`) to test a local stack. `fullyParallel: false`, `retries: 0`.
+**Playwright `baseURL` points at the hosted deployment (`https://eventhub.rahulshettyacademy.com`), not localhost.** Tests run against production by default; set `BASE_URL=http://localhost:3000` to test a local stack, as CI does. `fullyParallel: false`, `retries: 0`.
 
 ## Architecture
 
@@ -64,7 +64,7 @@ Layering: **routes → controllers → services → repositories → Prisma**.
 - Locator priority: `data-testid` > role > label/placeholder > id > CSS class
 - No `page.waitForTimeout()`; use web-first assertions (`expect(...).toBeVisible()`)
 - Each test is self-contained (login → action → assert), with step comments
-- Test account: read from `TEST_USER_EMAIL` / `TEST_USER_PASSWORD` (`.env` locally, GitHub Secrets in CI); never hardcode it
+- Test account: read from `TEST_USER_EMAIL` / `TEST_USER_PASSWORD` (`.env` locally, generated per run in CI); never hardcode it
 
 ## Project Skills (`.claude/skills/`)
 - `eventhub-domain`: domain reference, split into `api-reference.md`, `business-rules.md`, `ui-selectors.md`, `user-flows.md`. Read the relevant file before writing tests or changing behavior.
@@ -73,7 +73,7 @@ Layering: **routes → controllers → services → repositories → Prisma**.
 
 ## CI (`.github/workflows/`)
 - `ci.yml` (PRs to main): backend `node --check`, `prisma validate`/`format` check/`generate`; a schema-drift check against the production DB over SSH; frontend type-check + build
-- `playwright.yml` (push and PRs to main): runs Playwright and uploads the HTML report, even when tests fail
+- `playwright.yml` (push and PRs to main): starts MySQL, backend and frontend from this repo, runs Playwright against them (`BASE_URL=http://localhost:3000`) and uploads the HTML report, even when tests fail
 - `deploy.yml` (manual only): reuses `ci.yml` as a gate, then deploys to production
 
 ## Code Style
