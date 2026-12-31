@@ -1,15 +1,18 @@
-# Use the official Playwright image — browsers pre-installed, no extra setup needed
+# Playwright test runner, used by docker-compose.yml.
+# Keep this version the same as @playwright/test in package-lock.json:
+# the browsers in the image only work with the matching Playwright version.
 FROM mcr.microsoft.com/playwright:v1.58.2-noble
 
 WORKDIR /app
 
-# Install only the @playwright/test package (browsers already in the image)
+# Browsers are already in the image
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts
 
-# Copy test files
 COPY playwright.config.ts ./
 COPY tests/ ./tests/
 
-# Default: run all tests with a line reporter (CI-friendly)
-CMD ["npx", "playwright", "test", "--reporter=line"]
+# Write the HTML report without trying to open it in a browser
+ENV PLAYWRIGHT_HTML_OPEN=never
+
+CMD ["npx", "playwright", "test", "--reporter=html,line"]

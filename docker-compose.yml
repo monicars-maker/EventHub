@@ -1,10 +1,111 @@
+# Runs the Playwright tests against this repo's own app. Only Docker is needed:
+#
+#   docker compose up --build --exit-code-from tests
+#
+# The HTML report is written to playwright-report/index.html.
+# No ports are published, so nothing clashes with apps already running on the host.
+
+name: eventhub-tests
+
 services:
+  # Generates the test password and JWT secret, so none are stored in the repo
+  credentials:
+    image: mysql:8.4
+    attach: false
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        [ -s /credentials/env ] && exit 0
+        random() { od -An -N24 -tx1 /dev/urandom | tr -d ' \n'; }
+        printf 'export TEST_USER_PASSWORD=%s\nexport JWT_SECRET=%s\n' "$$(random)" "$$(random)" > /credentials/env
+    volumes:
+      - credentials:/credentials
+
+  db:
+    image: mysql:8.4
+    attach: false
+    environment:
+      # Throwaway database kept in memory, reachable only from the backend container
+      MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+      MYSQL_DATABASE: eventhub
+    tmpfs:
+      - /var/lib/mysql
+    networks:
+      - database
+    healthcheck:
+      # TCP, because MySQL's temporary first-start server only listens on a socket
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+
+  backend:
+    build: ./backend
+    init: true
+    attach: false
+    # Loads the generated credentials, then runs the command below
+    entrypoint: ["sh", "-c", '. /credentials/env && exec "$$@"', "--"]
+    command: ["sh", "-c", "npx prisma migrate deploy && node prisma/seed.js && exec node server.js"]
+    environment:
+      DATABASE_URL: mysql://root@db:3306/eventhub
+      PORT: "3001"
+      CORS_ORIGIN: http://frontend:3000
+    volumes:
+      - credentials:/credentials:ro
+    networks:
+      - default
+      - database
+    depends_on:
+      credentials:
+        condition: service_completed_successfully
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/api/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        # The browser runs in the tests container, so it reaches the API by service name
+        NEXT_PUBLIC_API_URL: http://backend:3001/api
+    init: true
+    attach: false
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+
   tests:
     build: .
+    init: true
+    # Chromium can crash with Docker's default 64 MB of shared memory
+    shm_size: 1gb
+    # Loads the generated credentials, then runs the command below
+    entrypoint: ["sh", "-c", '. /credentials/env && exec "$$@"', "--"]
+    command: ["npx", "playwright", "test", "--reporter=html,line"]
     environment:
-      - TEST_USER_EMAIL
-      - TEST_USER_PASSWORD
-    # Mount report dirs so artifacts are accessible on the host after the run
+      BASE_URL: http://frontend:3000
+      # Account created by backend/prisma/seed.js
+      TEST_USER_EMAIL: rahulshetty1@gmail.com
     volumes:
+      - credentials:/credentials:ro
       - ./playwright-report:/app/playwright-report
       - ./test-results:/app/test-results
+    depends_on:
+      backend:
+        condition: service_healthy
+      frontend:
+        condition: service_healthy
+
+networks:
+  # No outside access; only the backend joins it
+  database:
+    internal: true
+
+volumes:
+  credentials:

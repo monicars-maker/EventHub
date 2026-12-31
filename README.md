@@ -10,7 +10,35 @@ A full-stack ticket booking platform built with **Next.js 14**, **Express.js**, 
 
 ---
 
+## Run the Tests with Docker
+
+The only thing you need is [Docker](https://docs.docker.com/get-docker/) with Compose 2.20 or newer. You don't need Node.js, MySQL, browsers or a `.env` file.
+
+```bash
+git clone <repo-url>
+cd eventhub
+docker compose up --build --exit-code-from tests
+```
+
+This builds the app from your copy of the code, starts it with a fresh database, runs all the Playwright tests and then stops everything. The command exits with an error if any test fails. The first run takes longer because it downloads the images.
+
+Open `playwright-report/index.html` to see the report. Screenshots and videos of failed tests are in `test-results/`.
+
+| Task | Command |
+|---|---|
+| Run one file | `docker compose run --build --rm tests npx playwright test tests/auth.spec.js` |
+| Run one test by name | `docker compose run --build --rm tests npx playwright test -g "TC-012"` |
+| See the backend logs | `docker compose logs backend` |
+| Stop and remove everything | `docker compose down -v` |
+
+`docker compose run` leaves the app running so the next run starts faster. After changing backend or frontend code, use the full `up --build` command to rebuild the app.
+
+---
+
 ## Prerequisites
+
+To run the app directly on your machine instead:
+
 
 - **Node.js 18+**
 - **MySQL 8+** running locally (or a remote instance)

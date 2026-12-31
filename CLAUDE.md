@@ -25,11 +25,15 @@ npm test                                                   # all Playwright test
 npx playwright test tests/<file>.spec.js --reporter=line   # single file
 npx playwright test -g "<test title>"                      # single test by name
 npm run test:ui / npm run test:report
+
+docker compose up --build --exit-code-from tests            # all tests against this repo's app; needs only Docker
 ```
 
 Config: `backend/.env` (`DATABASE_URL`, `PORT`, `CORS_ORIGIN`, `JWT_SECRET`, `SHOW_EXPLORE_LINKS` feature flag served at `/api/config`; see `.env.example`) and `frontend/.env.local` (`NEXT_PUBLIC_API_URL=http://localhost:3001/api`).
 
 **Playwright `baseURL` points at the hosted deployment (`https://eventhub.rahulshettyacademy.com`), not localhost.** Tests run against production by default; set `BASE_URL=http://localhost:3000` to test a local stack, as CI does. `fullyParallel: false`, `retries: 0`.
+
+**Docker** (`docker-compose.yml`): `credentials` (random test password and JWT secret per machine), `db` (in-memory MySQL), `backend`, `frontend` and `tests`. No ports are published. When upgrading `@playwright/test`, update the image tag in the root `Dockerfile` to the same version. `NEXT_PUBLIC_API_URL` is fixed when the frontend image is built.
 
 ## Architecture
 

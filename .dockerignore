@@ -1,11 +1,16 @@
+# Only what the test image needs: package files, playwright.config.ts and tests/
+.git
+.github
+.claude
+.playwright-mcp
+.env
+.env.*
 node_modules
-frontend/
-backend/
-docs/
-.next/
-playwright-report/
-test-results/
-.claude/
+backend
+frontend
+docs
+playwright-report
+test-results
 *.log
+*.md
 .DS_Store
-README.md
